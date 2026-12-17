@@ -115,7 +115,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
     <h1><b>Cero</b><span>Awards</span> 2026</h1>
     <div class="tag">Reconocemos <b>lo mejor de lo mejor</b></div>
     <p>15 premios, un año entero de chamba. Contesta con el corazón: piensa en quién te sacó de un apuro, quién te hizo reír un lunes o qué área nunca se rajó.</p>
-    <div class="rules"><span>15 premios</span><span>Una respuesta por premio</span><span>No vale votar por ti ni por tu área</span><span>Justificación obligatoria</span><span>≈ 8 minutos</span></div>
+    <div class="rules"><span>15 premios</span><span>Una respuesta por premio</span><span>No vale votar por ti</span><span>Premios de área: no tu propia área</span><span>Justificación obligatoria</span><span>≈ 8 minutos</span></div>
   </header>
 
   <div id="status" class="note info" hidden></div>
@@ -127,7 +127,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
       <div class="num">ANTES DE EMPEZAR</div>
       <h3 style="font-size:19px;font-weight:800">Hola, <span id="me-name"></span> 👋</h3>
       <div class="chip-row"><span class="pill team" id="me-area"></span></div>
-      <p class="hint" style="margin:0">Este link es solo tuyo: no lo compartas. Tú y tu área no aparecen en las opciones. Tu voto es confidencial.</p>
+      <p class="hint" style="margin:0">Este link es solo tuyo: no lo compartas. Tú no apareces en las opciones, y en los premios de área no aparece la tuya. Tu voto es confidencial.</p>
       <div class="errmsg" hidden></div>
     </div>
 
@@ -227,14 +227,14 @@ const el = (t,props={},...kids)=>{const e=document.createElement(t);for(const k 
 const voterName = ()=>CTX?CTX.votante:"";
 const voterArea = ()=>CTX?CTX.area:"";
 
-/* Opciones de personas: sin el votante ni nadie de su área. */
+/* Opciones de personas: solo se excluye al propio votante (sí puede votar por gente de su área). */
 function eligible(a){
-  const myArea=voterArea();
+  const me=voterName();
   const base=a.pool?a.pool():AREAS.flatMap(x=>x.people.map(p=>p[0]));
-  return base.filter(n=>areaOf[n]!==myArea);
+  return base.filter(n=>n!==me);
 }
 function eligibleAreas(){const myArea=voterArea();return AREAS.map(a=>a.area).filter(x=>x!=="Dirección"&&x!==myArea);}
-/* Un premio queda bloqueado si, quitando tu área, no queda nadie por quien votar. */
+/* Un premio queda bloqueado si, quitándote a ti (o tu área, en premios de área), no queda nadie por quien votar. */
 const isLocked = a=>!!voterName()&&a.type!=="tool"&&(a.type==="area"?eligibleAreas().length===0:eligible(a).length<(a.type==="pair"?2:1));
 
 function fillPeople(sel,names,{placeholder="Elige a una persona",grouped=false}={}){
@@ -266,7 +266,7 @@ GROUPS.forEach(g=>{
       card.append(box);}
     else if(a.type==="pair")card.append(el("div",{class:"pair"},mk(""),mk("-2")));
     else card.append(mk(""));
-    card.append(el("div",{class:"lock-note",text:"Como este premio es para tu propia área, lo votan las demás. Puedes pasar al siguiente."}));
+    card.append(el("div",{class:"lock-note",text:"Como no hay nadie más por quien votar en este premio, puedes pasar al siguiente."}));
     const lbl=el("label",{class:"why-label",for:"why-"+a.id},"¿Por qué? ",el("em",{text:"*obligatorio"}));
     const why=el("textarea",{id:"why-"+a.id,required:"",placeholder:"Una frase o un momento que lo demuestre (mínimo "+MIN_WHY+" caracteres)."});why.style.minHeight="60px";
     why.addEventListener("input",updateProgress);
@@ -316,9 +316,9 @@ function validate(){
     const r=readAnswer(a);let msg="";
     if(a.type==="pair"){const x=pick(a.id),y=pick(a.id+"-2");
       if(!x||!y)msg="Elige a las dos personas.";else if(x===y)msg="Elige a dos personas distintas.";
-      else if([x,y].some(p=>p===me||areaOf[p]===myArea))msg="No vale votar por ti ni por tu área.";}
+      else if([x,y].some(p=>p===me))msg="No vale votar por ti.";}
     else if(!r.who)msg=a.type==="area"?"Elige un área.":a.type==="tool"?"Elige una herramienta.":"Elige a una persona.";
-    else if(a.type==="person"&&(r.who===me||areaOf[r.who]===myArea))msg="No vale votar por ti ni por tu área.";
+    else if(a.type==="person"&&r.who===me)msg="No vale votar por ti.";
     else if(a.type==="area"&&r.who===myArea)msg="No vale votar por tu propia área.";
     if(!msg&&!r.why)msg="La justificación es obligatoria: cuéntanos por qué.";
     else if(!msg&&r.why.length<MIN_WHY)msg=`Cuéntanos un poco más (mínimo ${MIN_WHY} caracteres).`;
