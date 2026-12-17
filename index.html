@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CeroAwards 2026</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700;800;900&display=swap">
+<style>
+/* Layout: black brand masthead with the gold star, then a single narrow column of ballot cards (one per award). Votes go to Google Sheets via Apps Script. */
+:root{
+  --bg:#f5f4f1; --card:#ffffff; --ink:#15151c; --muted:#5f6070; --line:#e3e1dc;
+  --gold:#f2b632; --gold-ink:#7a5400; --gold-wash:#fff4d6;
+  --mast:#111116; --mast-ink:#ffffff; --acc:#4b2bbf; --acc-wash:#efeafd;
+  --ok:#1e7a46; --ok-wash:#e8f6ee; --err:#b3261e; --err-wash:#fdecea;
+  --display:"Montserrat",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --body:"Montserrat",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f0f14; --card:#19191f; --ink:#f1f0ec; --muted:#a3a3b0; --line:#2c2c35;
+  --gold:#f2b632; --gold-ink:#f7cd6a; --gold-wash:#2a2312;
+  --mast:#000000; --mast-ink:#ffffff; --acc:#a996ff; --acc-wash:#221d3a;
+  --ok:#6fd59b; --ok-wash:#14281d; --err:#ff8a80; --err-wash:#2e1715; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f0f14; --card:#19191f; --ink:#f1f0ec; --muted:#a3a3b0; --line:#2c2c35;
+  --gold:#f2b632; --gold-ink:#f7cd6a; --gold-wash:#2a2312;
+  --mast:#000000; --mast-ink:#ffffff; --acc:#a996ff; --acc-wash:#221d3a;
+  --ok:#6fd59b; --ok-wash:#14281d; --err:#ff8a80; --err-wash:#2e1715; color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.5;margin:0}
+.wrap{max-width:760px;margin:0 auto;padding-inline:16px;padding-block:20px 64px;display:flex;flex-direction:column;gap:16px}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0}
+
+/* masthead */
+.mast{background:var(--mast);color:var(--mast-ink);border-radius:20px;padding:28px 26px;position:relative;overflow:hidden}
+.mast .brand{font-weight:800;font-size:15px;letter-spacing:.5px;opacity:.9}
+.mast h1{font-size:clamp(34px,7vw,54px);line-height:1;margin-top:14px;letter-spacing:-1px}
+.mast h1 b{font-weight:900}.mast h1 span{font-weight:300}
+.mast .tag{margin-top:10px;letter-spacing:3px;font-size:13px;font-weight:400}
+.mast .tag b{font-weight:800}
+.mast p{max-width:46ch;margin:16px 0 0;font-size:14.5px;color:#d9d9e0}
+.star{position:absolute;right:-18px;top:-10px;width:170px;height:170px;opacity:.95;pointer-events:none}
+@media (max-width:560px){.star{width:110px;height:110px;right:-24px;top:-18px;opacity:.5}}
+.rules{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.rules span{border:1.5px solid rgba(255,255,255,.35);border-radius:30px;padding:5px 12px;font-size:12.5px;font-weight:600}
+
+/* cards */
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 20px 22px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.sec-label{font-size:12px;font-weight:800;letter-spacing:2.5px;text-transform:uppercase;color:var(--acc);margin-top:14px}
+.cat-head{display:flex;gap:14px;align-items:flex-start}
+.emo{flex:none;width:44px;height:44px;border-radius:12px;background:var(--gold-wash);display:flex;align-items:center;justify-content:center;font-size:22px}
+.cat-head h3{font-size:19px;font-weight:800}
+.cat-head p{margin:2px 0 0;color:var(--muted);font-size:14px}
+.num{font-size:11.5px;font-weight:800;letter-spacing:1.5px;color:var(--gold-ink)}
+label.q{font-weight:700;font-size:14px}
+select,input[type=text],textarea{width:100%;font:500 15px var(--body);color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:11px 12px}
+textarea{min-height:76px;resize:vertical}
+select:focus,input:focus,textarea:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-wash)}
+.row2{display:grid;grid-template-columns:1fr;gap:10px}
+.hint{font-size:12.5px;color:var(--muted)}
+.bad select,.bad textarea,.bad input{border-color:var(--err)}
+.errmsg{font-size:12.5px;color:var(--err);font-weight:600}
+.lead-tag{display:inline-block;font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;padding:3px 9px;border-radius:20px;background:var(--acc-wash);color:var(--acc)}
+
+/* footer actions */
+.submit{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between}
+button{font:700 15px var(--body);border-radius:30px;padding:13px 26px;cursor:pointer;border:0}
+.primary{background:var(--ink);color:var(--bg)}
+.primary:disabled{opacity:.5;cursor:default}
+.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--ink)}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.note{border-radius:14px;padding:14px 16px;font-size:14px}
+.note.ok{background:var(--ok-wash);color:var(--ok)}
+.note.err{background:var(--err-wash);color:var(--err)}
+.note.info{background:var(--acc-wash);color:var(--acc)}
+.done{text-align:center;padding:36px 22px}
+.done h2{font-size:26px;font-weight:900}
+.done p{color:var(--muted);max-width:44ch;margin:8px auto 18px}
+
+@media (prefers-reduced-motion:no-preference){.card{transition:border-color .2s}}
+</style>
+<style>
+.group{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-top:30px;padding-bottom:8px;border-bottom:2px solid var(--ink)}
+.group h2{font-size:22px;font-weight:900;letter-spacing:-.3px}
+.group span{font-size:13px;color:var(--muted)}
+.group .gi{font-size:22px}
+.awards{display:flex;flex-direction:column;gap:14px;margin-top:14px}
+.chip-row{display:flex;flex-wrap:wrap;gap:6px}
+.pill{display:inline-block;font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;padding:3px 9px;border-radius:20px}
+.pill.area{background:var(--gold-wash);color:var(--gold-ink)}
+.pill.team{background:var(--acc-wash);color:var(--acc)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:560px){.pair{grid-template-columns:1fr}}
+.tools{display:grid;gap:8px}
+.tool{display:flex;gap:12px;align-items:flex-start;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;background:var(--bg)}
+.tool:has(input:checked){border-color:var(--gold);background:var(--gold-wash)}
+.tool input{margin-top:3px;accent-color:var(--ink);flex:none}
+.tool b{display:block;font-size:15px}
+.tool small{display:block;color:var(--muted);font-size:13px;line-height:1.45;margin-top:2px}
+.qtext{font-size:16px;font-weight:700;margin:0}
+.why-label{font-size:13px;font-weight:700;margin-bottom:-6px}
+.why-label em{font-style:normal;color:var(--err)}
+.card.locked{opacity:.6}
+.card.locked select,.card.locked textarea,.card.locked .why-label{display:none}
+.lock-note{display:none;font-size:13.5px;font-weight:600;color:var(--muted);background:var(--bg);border:1.5px dashed var(--line);border-radius:10px;padding:10px 12px}
+.card.locked .lock-note{display:block}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="mast">
+    <svg class="star" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 6l12.4 27.6 30.1 3.2-22.5 20.3 6.3 29.6L50 71.6 23.7 86.7 30 57.1 7.5 36.8l30.1-3.2z" fill="#f2b632" stroke="#111116" stroke-width="2"/><text x="50" y="60" text-anchor="middle" font-family="Montserrat,sans-serif" font-weight="900" font-size="20" fill="#111116">00</text></svg>
+    <div class="brand">ceroCero</div>
+    <h1><b>Cero</b><span>Awards</span> 2026</h1>
+    <div class="tag">Reconocemos <b>lo mejor de lo mejor</b></div>
+    <p>15 premios, un año entero de chamba. Contesta con el corazón: piensa en quién te sacó de un apuro, quién te hizo reír un lunes o qué área nunca se rajó.</p>
+    <div class="rules"><span>15 premios</span><span>Una respuesta por premio</span><span>No vale votar por ti ni por tu área</span><span>Justificación obligatoria</span><span>≈ 8 minutos</span></div>
+  </header>
+
+  <div id="status" class="note info" hidden></div>
+
+  <div class="card done" id="loading"><p style="margin:0">Cargando tu boleta…</p></div>
+
+  <form id="f" novalidate hidden>
+    <div class="card" id="who-card">
+      <div class="num">ANTES DE EMPEZAR</div>
+      <h3 style="font-size:19px;font-weight:800">Hola, <span id="me-name"></span> 👋</h3>
+      <div class="chip-row"><span class="pill team" id="me-area"></span></div>
+      <p class="hint" style="margin:0">Este link es solo tuyo: no lo compartas. Tú y tu área no aparecen en las opciones. Tu voto es confidencial.</p>
+      <div class="errmsg" hidden></div>
+    </div>
+
+    <div id="groups"></div>
+
+    <div class="card" style="margin-top:28px">
+      <label class="q" for="thanks">💌 ¿A quién más le quieres dar las gracias este año? <span class="hint">(opcional)</span></label>
+      <textarea id="thanks" placeholder="Nombre y un mensaje corto. Lo leeremos en la premiación."></textarea>
+    </div>
+
+    <div class="card submit" style="margin-top:16px">
+      <span class="hint" id="progress"></span>
+      <button class="primary" type="submit" id="send">Enviar mis votos</button>
+    </div>
+  </form>
+
+  <div class="card done" id="nolink" hidden>
+    <h2>Necesitas tu link personal</h2>
+    <p>Este formulario solo funciona desde el link personal que te enviamos. Si no lo tienes o no abre, pídeselo a RH.</p>
+  </div>
+
+  <div class="card done" id="done" hidden>
+    <svg viewBox="0 0 100 100" width="72" height="72" aria-hidden="true" style="margin:0 auto"><path d="M50 6l12.4 27.6 30.1 3.2-22.5 20.3 6.3 29.6L50 71.6 23.7 86.7 30 57.1 7.5 36.8l30.1-3.2z" fill="#f2b632"/></svg>
+    <h2>¡Gracias por votar!</h2>
+    <p id="done-msg">Tus votos se enviaron. Si quieres cambiar algo, edítalos y vuelve a enviar: se reemplaza tu voto anterior.</p>
+    <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+      <button class="ghost" type="button" id="edit">Editar mis respuestas</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* ---------- Conexión: URL /exec de Apps Script (backend que guarda en la hoja) ---------- */
+const ENDPOINT = "https://script.google.com/macros/s/AKfycbxOUEyJJAU1wEmcVKvnRIzbSBlDsLZRrlwQdBvsWvfXFtuFuUXr1y9dM_rpXRoj-IzU8A/exec";
+const TOKEN = new URLSearchParams(location.search).get("t")||"";
+/* Al abrir el link, Apps Script devuelve quién es la persona (por su token), el roster y su voto previo. */
+let CTX = null, AREAS = [];
+const LEADERS_F = ["Karla Flores","Sofía Ramírez","Britanie Ramos","Miriam Parada","María Elena"];
+const LEADERS_M = ["Emmanuel Santiago","José Sutton","Juan José Zavala","Alan Vázquez","Emmanuel “Nolo” Martínez","Edwin Rojo","Alejandro Avendaño"];
+const inAreas = (...as)=>AREAS.filter(a=>as.includes(a.area)).flatMap(a=>a.people.map(p=>p[0]));
+const LOGISTICA = ["Juan José Zavala","Edwin Rojo","María Elena","Miriam Parada","Rodrigo Quevedo"];
+/* Ingresaron de febrero 2026 en adelante (no aparecen en el tablero de bonos feb–jun). Ajusta si hace falta. */
+const POLLITOS = ["Sherlyn Chumacero","Daniela Cruz","Giselle Reyes","Aranza Ameyali Torres","Imanol","Cristina Vázquez","Miguel Ramírez","Aarón Ramiro","Alexander","Marco Antonio Guerrero","Alberto Ríos","Axel","Eduardo Marín","Alejandro Tapia"];
+
+const TOOLS = [
+  ["StockFlow","Reparte las piezas escasas (1 a 30) entre Mercado Libre, Amazon, TikTok y SHEIN según velocidad de venta y margen. Los canales se piden piezas entre sí y les llega el aviso al momento."],
+  ["App Producción","Registra lo que se produce cada día por canal y por persona, con tiempos, para saber cuánto se hizo y qué falta."],
+  ["Tablero MKP","La pantalla del almacén, tipo McDonald's: muestra en tiempo real las remisiones, etiquetas y tráfico de cada marketplace."],
+  ["Validador de remisiones","Revisa cada remisión antes de surtirla para detectar a tiempo errores de SKU o de cantidades."],
+  ["Calculadoras de venta","Calculan precio, comisiones y margen por marketplace en segundos. En 2027 sustituyen los reportes de ventas."],
+  ["Resurtido automático","Resurtido automático conectado a Odoo. Es el HTML de Compras Nacionales que se usa hoy."],
+  ["Dashboard de Internacionales","Un pequeño gran mundo: el tablero de Compras Internacionales para ver de un vistazo lo que viene de fuera."],
+  ["Intranet CeroCero","Nuestra casa digital: asistencia, home office, reportes de actividades, MI TOP y avisos del equipo."],
+];
+/* type: person (pool = null para todos) | area | pair */
+const GROUPS = [
+  {name:"Espíritu 00", emo:"🏆", sub:"Vive la cultura CeroCero y pone el ejemplo.", awards:[
+    {id:"alma", emo:"💛", name:"Alma 00", q:"¿Quién se pone la camiseta de CeroCero cuando más se necesita, aunque no le toque?", type:"person"},
+    {id:"mejorarea", emo:"🏢", name:"Mejor Área del Año", q:"¿Qué área se lució este 2026 como equipo?", type:"area"},
+  ]},
+  {name:"Fuego por dentro", emo:"🔥", sub:"Actitud, iniciativa y hambre de crecimiento.", awards:[
+    {id:"vibra", emo:"☀️", name:"Buena Vibra", q:"¿Quién siempre llega con la mejor actitud y contagia las ganas al equipo?", type:"person"},
+    {id:"talacha", emo:"🛠️", name:"Área de Más Talacha", q:"¿Qué área nunca se raja, aunque llueva, truene o haya Buen Fin?", type:"area"},
+  ]},
+  {name:"Mente estratégica", emo:"🧠", sub:"Soluciones inteligentes y pensamiento estratégico.", awards:[
+    {id:"marketplace", emo:"🛒", name:"Rey o Reina del Marketplace", q:"¿Quién de eCommerce y Ventas movió la aguja este año?", type:"person", pool:()=>inAreas("eCommerce y Ventas"), tag:"eCommerce y Ventas"},
+    {id:"numeros", emo:"📊", name:"Los Números Cuadran", q:"¿Quién de Compras, Control Interno o Contabilidad nos salvó con datos, costos o cuentas claras?", type:"person", pool:()=>["Sofía Ramírez",...inAreas("Compras y Control Interno","Contabilidad")], tag:"Compras · CI · Contabilidad"},
+  ]},
+  {name:"Team Player", emo:"🤝", sub:"Colaboración y disposición para ayudar.", awards:[
+    {id:"manita", emo:"🙌", name:"Siempre Echa la Mano", q:"Cuando todo se complica, ¿a quién le marcas primero?", type:"person"},
+    {id:"mancuerna", emo:"👯", name:"Mejor Mancuerna", q:"¿Qué dúo se complementa tan bien que juntos sacan cualquier pendiente?", type:"pair"},
+  ]},
+  {name:"Siempre un paso adelante", emo:"🚀", sub:"Proactividad y anticipación.", awards:[
+    {id:"almacen", emo:"📦", name:"Estrella del Almacén", q:"¿Quién de Almacén siempre va un paso adelante para que todo salga?", type:"person", pool:()=>inAreas("Almacén"), tag:"Almacén"},
+    {id:"pedido", emo:"⏱️", name:"Ni un Pedido Tarde", q:"¿Quién de Fulfillment, Logística o Marketplace hace que cada paquete salga a tiempo?", type:"person", pool:()=>LOGISTICA, tag:"Fulfillment · Logística · Marketplace"},
+  ]},
+  {name:"Innovación 00", emo:"💡", sub:"Ideas que mejoran procesos y resultados.", awards:[
+    {id:"idea", emo:"✨", name:"La Idea que Cambió el Juego", q:"¿Qué herramienta hecha en casa te cambió el día a día?", hint:"Todas se construyeron en casa con Claude y hoy siguen en uso.", type:"tool"},
+    {id:"ia", emo:"🤖", name:"Mago de la Tecnología y la IA", q:"¿Quién le sacó más jugo a la IA, la intranet o los tableros (o te enseñó a usarlos)?", type:"person"},
+  ]},
+  {name:"Ownership total", emo:"💪", sub:"Se hace cargo y cumple sin pretextos.", awards:[
+    {id:"liderF", emo:"👑", name:"Mejor Líder Femenina", q:"¿Qué líder te inspira, te escucha y te hace crecer?", type:"person", pool:()=>LEADERS_F, tag:"Voto del equipo"},
+    {id:"liderM", emo:"🧭", name:"Mejor Líder Masculino", q:"¿Qué líder te inspira, te escucha y te hace crecer?", type:"person", pool:()=>LEADERS_M, tag:"Voto del equipo"},
+  ]},
+  {name:"Revelación 00", emo:"⭐", sub:"Crecimiento y evolución sobresaliente durante el año.", awards:[
+    {id:"pollito", emo:"🐣", name:"Pollito del Año", q:"¿Quién llegó en 2026 y ya se siente de casa?", hint:"Solo aparecen quienes se unieron a partir de febrero de 2026.", type:"person", pool:()=>POLLITOS, tag:"Nuevos 2026"},
+  ]},
+];
+const AWARDS = GROUPS.flatMap(g=>g.awards);
+const areaOf = {}, roleOf = {};
+const MIN_WHY = 15;
+
+/* ---------- helpers ---------- */
+const $ = s=>document.querySelector(s);
+const el = (t,props={},...kids)=>{const e=document.createElement(t);for(const k in props){if(k==="class")e.className=props[k];else if(k==="text")e.textContent=props[k];else e.setAttribute(k,props[k]);}kids.forEach(c=>c&&e.append(c));return e;};
+const voterName = ()=>CTX?CTX.votante:"";
+const voterArea = ()=>CTX?CTX.area:"";
+
+/* Opciones de personas: sin el votante ni nadie de su área. */
+function eligible(a){
+  const myArea=voterArea();
+  const base=a.pool?a.pool():AREAS.flatMap(x=>x.people.map(p=>p[0]));
+  return base.filter(n=>areaOf[n]!==myArea);
+}
+function eligibleAreas(){const myArea=voterArea();return AREAS.map(a=>a.area).filter(x=>x!=="Dirección"&&x!==myArea);}
+/* Un premio queda bloqueado si, quitando tu área, no queda nadie por quien votar. */
+const isLocked = a=>!!voterName()&&a.type!=="tool"&&(a.type==="area"?eligibleAreas().length===0:eligible(a).length<(a.type==="pair"?2:1));
+
+function fillPeople(sel,names,{placeholder="Elige a una persona",grouped=false}={}){
+  const keep=sel.value;
+  sel.replaceChildren(el("option",{value:"",disabled:"",hidden:"",selected:"",text:placeholder}));
+  if(grouped)AREAS.forEach(a=>{const g=el("optgroup",{label:a.area});a.people.forEach(([n,r])=>{if(names.includes(n))g.append(el("option",{value:n,text:`${n} — ${r}`}));});if(g.children.length)sel.append(g);});
+  else names.forEach(n=>sel.append(el("option",{value:n,text:`${n} · ${roleOf[n]||areaOf[n]||""}`})));
+  if([...sel.options].some(o=>o.value===keep))sel.value=keep;
+}
+function fillAreas(sel){const keep=sel.value;sel.replaceChildren(el("option",{value:"",disabled:"",hidden:"",selected:"",text:"Elige un área"}));eligibleAreas().forEach(x=>sel.append(el("option",{value:x,text:x})));if([...sel.options].some(o=>o.value===keep))sel.value=keep;}
+
+/* ---------- build form ---------- */
+GROUPS.forEach(g=>{
+  const box=el("div",{class:"awards"});
+  $("#groups").append(el("div",{class:"group"},el("span",{class:"gi",text:g.emo}),el("h2",{text:g.name}),el("span",{text:g.sub})),box);
+  g.awards.forEach(a=>{
+    const card=el("div",{class:"card",id:"card-"+a.id});
+    const chips=el("div",{class:"chip-row"});
+    if(a.type==="area")chips.append(el("span",{class:"pill area",text:"Premio por área"}));
+    if(a.tag)chips.append(el("span",{class:"pill team",text:a.tag}));
+    const head=el("div",{class:"cat-head"},el("div",{class:"emo",text:a.emo}),
+      el("div",{},el("h3",{text:a.name}),chips.children.length?chips:null));
+    card.append(head,el("p",{class:"qtext",text:a.q}));
+    if(a.hint)card.append(el("div",{class:"hint",text:a.hint}));
+    const mk=suffix=>{const s=el("select",{id:"sel-"+a.id+suffix,"aria-label":a.name});s.addEventListener("change",updateProgress);return s;};
+    if(a.type==="tool"){const box=el("div",{class:"tools",role:"radiogroup","aria-label":"Herramienta"});
+      TOOLS.forEach(([t,d],i)=>{const r=el("input",{type:"radio",name:"tool-"+a.id,id:"tool-"+a.id+"-"+i,value:t});r.addEventListener("change",updateProgress);
+        box.append(el("label",{class:"tool",for:r.id},r,el("span",{},el("b",{text:t}),el("small",{text:d}))));});
+      card.append(box);}
+    else if(a.type==="pair")card.append(el("div",{class:"pair"},mk(""),mk("-2")));
+    else card.append(mk(""));
+    card.append(el("div",{class:"lock-note",text:"Como este premio es para tu propia área, lo votan las demás. Puedes pasar al siguiente."}));
+    const lbl=el("label",{class:"why-label",for:"why-"+a.id},"¿Por qué? ",el("em",{text:"*obligatorio"}));
+    const why=el("textarea",{id:"why-"+a.id,required:"",placeholder:"Una frase o un momento que lo demuestre (mínimo "+MIN_WHY+" caracteres)."});why.style.minHeight="60px";
+    why.addEventListener("input",updateProgress);
+    const err=el("div",{class:"errmsg"});err.hidden=true;
+    card.append(lbl,why,err);box.append(card);
+  });
+});
+
+function refreshOptions(){
+  const me=voterName();
+  AWARDS.forEach(a=>{
+    if(a.type==="tool")return;
+    const card=$("#card-"+a.id),locked=isLocked(a);
+    card.classList.toggle("locked",locked);
+    if(locked){card.classList.remove("bad");card.querySelector(".errmsg").hidden=true;}
+    const sels=a.type==="pair"?[$("#sel-"+a.id),$("#sel-"+a.id+"-2")]:[$("#sel-"+a.id)];
+    sels.forEach(s=>{
+      if(a.type==="area")fillAreas(s);else fillPeople(s,eligible(a),{grouped:!a.pool});
+      s.disabled=locked;if(locked)s.value="";
+    });
+  });
+  updateProgress();
+}
+
+const pick=id=>{const s=$("#sel-"+id);return s?s.value:"";};
+function readAnswer(a){
+  if(isLocked(a))return {who:"",why:""};
+  let who;
+  if(a.type==="pair"){const x=pick(a.id),y=pick(a.id+"-2");who=x&&y?[x,y].sort((p,q)=>p.localeCompare(q)).join(" + "):"";}
+  else if(a.type==="tool")who=(document.querySelector(`input[name="tool-${a.id}"]:checked`)||{}).value||"";
+  else who=pick(a.id);
+  return {who,why:$("#why-"+a.id).value.trim()};
+}
+function updateProgress(){
+  const open=AWARDS.filter(a=>!isLocked(a));
+  const k=open.filter(a=>{const r=readAnswer(a);return r.who&&r.why.length>=MIN_WHY;}).length;
+  $("#progress").textContent=`${k} de ${open.length} premios listos`;
+}
+refreshOptions();
+
+function validate(){
+  let first=null;
+  const flag=(card,msg)=>{const e=card.querySelector(".errmsg");e.hidden=!msg;e.textContent=msg||"";card.classList.toggle("bad",!!msg);if(msg&&!first)first=card;};
+  const me=voterName(),myArea=voterArea();
+  AWARDS.forEach(a=>{const card=$("#card-"+a.id);
+    if(isLocked(a)){flag(card,"");return;}
+    const r=readAnswer(a);let msg="";
+    if(a.type==="pair"){const x=pick(a.id),y=pick(a.id+"-2");
+      if(!x||!y)msg="Elige a las dos personas.";else if(x===y)msg="Elige a dos personas distintas.";
+      else if([x,y].some(p=>p===me||areaOf[p]===myArea))msg="No vale votar por ti ni por tu área.";}
+    else if(!r.who)msg=a.type==="area"?"Elige un área.":a.type==="tool"?"Elige una herramienta.":"Elige a una persona.";
+    else if(a.type==="person"&&(r.who===me||areaOf[r.who]===myArea))msg="No vale votar por ti ni por tu área.";
+    else if(a.type==="area"&&r.who===myArea)msg="No vale votar por tu propia área.";
+    if(!msg&&!r.why)msg="La justificación es obligatoria: cuéntanos por qué.";
+    else if(!msg&&r.why.length<MIN_WHY)msg=`Cuéntanos un poco más (mínimo ${MIN_WHY} caracteres).`;
+    flag(card,msg);});
+  if(first)first.scrollIntoView({behavior:"smooth",block:"center"});
+  return !first;
+}
+function fillFrom(d){
+  if(!d)return;
+  refreshOptions();
+  AWARDS.forEach(a=>{const r=(d.respuestas||{})[a.id];if(!r||!r.who)return;
+    if(a.type==="pair"){const [x,y]=r.who.split(" + ");$("#sel-"+a.id).value=x||"";$("#sel-"+a.id+"-2").value=y||"";}
+    else if(a.type==="tool")document.querySelectorAll(`input[name="tool-${a.id}"]`).forEach(x=>x.checked=x.value===r.who);
+    else $("#sel-"+a.id).value=r.who;
+    $("#why-"+a.id).value=r.why||"";});
+  $("#thanks").value=d.gracias||"";updateProgress();
+}
+
+/* ---------- envío a Google Sheets ---------- */
+let existing=null;
+const status=(msg,kind="info")=>{const s=$("#status");s.hidden=!msg;s.className="note "+kind;s.textContent=msg||"";};
+function showDone(on){$("#f").hidden=on;$("#done").hidden=!on;}
+
+/* El servidor identifica al votante por el token; el nombre no viaja desde aquí.
+   text/plain evita el preflight CORS que Apps Script no responde. */
+async function enviar(body){
+  let d;
+  try{const r=await fetch(ENDPOINT,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({token:TOKEN,...body})});d=await r.json();}
+  catch(e){throw new Error("Revisa tu conexión.");}
+  if(!d.ok)throw new Error(d.error||"Error desconocido.");
+  return d;
+}
+
+$("#f").addEventListener("submit",async e=>{
+  e.preventDefault();
+  if(!validate())return;
+  const respuestas={};AWARDS.forEach(a=>respuestas[a.id]=readAnswer(a));
+  const body={respuestas,gracias:$("#thanks").value.trim()};
+  const btn=$("#send");btn.disabled=true;btn.textContent="Enviando…";status("");
+  try{await enviar(body);}
+  catch(err){status("No pudimos enviar tus votos: "+err.message+" Tus respuestas siguen aquí; inténtalo de nuevo.","err");btn.disabled=false;btn.textContent="Enviar mis votos";return;}
+  btn.disabled=false;btn.textContent="Enviar mis votos";
+  existing=body;showDone(true);window.scrollTo({top:0,behavior:"smooth"});
+});
+$("#edit").addEventListener("click",()=>{showDone(false);fillFrom(existing);});
+
+/* ---------- arranque ---------- */
+function noLink(){$("#loading").hidden=true;$("#f").hidden=true;$("#nolink").hidden=false;}
+(async()=>{
+  if(!TOKEN)return noLink();
+  let d;
+  try{d=await (await fetch(ENDPOINT+"?t="+encodeURIComponent(TOKEN))).json();}
+  catch(e){$("#loading").hidden=true;status("No pudimos cargar tu boleta. Revisa tu conexión y recarga la página.","err");return;}
+  if(!d.ok)return noLink();
+  CTX=d;AREAS=d.areas||[];
+  AREAS.forEach(a=>a.people.forEach(p=>{areaOf[p[0]]=a.area;roleOf[p[0]]=p[1];}));
+  $("#me-name").textContent=CTX.votante;$("#me-area").textContent=CTX.area;
+  $("#loading").hidden=true;$("#f").hidden=false;
+  refreshOptions();
+  if(CTX.previo){fillFrom(CTX.previo);existing=CTX.previo;status("Ya habías votado. Aquí están tus respuestas: si cambias algo y vuelves a enviar, se reemplaza tu voto anterior.");}
+})();
+</script>
+</body>
+</html>
